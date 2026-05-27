@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Лента сообщений</title>
+    <link rel="stylesheet" href="./index.css">
+</head>
+<body>
+<div class="page">
+    <div class="banner">
+        <div class="banner-box">
+            <div class="banner-box-title">
+                <h2>Лента</h2>
+            </div>
+            <img src="./assets/img/promo.png" alt="">
+        </div>
+    </div>
+    <div class="body-wrapper">
+        <div class="auth-panel" id="authPanel">
+            <div class="auth-panel-title">
+                <h3>Авторизация</h3>
+                <button id="authToggleBtn" class="auth-toggle-btn" type="button" aria-expanded="true">Свернуть</button>
+            </div>
+            <div class="auth-panel-body" id="authPanelBody">
+                <div class="auth-form" id="authForm">
+                    <label>
+                        <input type="text" id="usernameInput" placeholder="Имя пользователя">
+                    </label>
+                    <label>
+                        <input type="password" id="passwordInput" placeholder="Пароль">
+                    </label>
+                    <button id="loginBtn">Войти</button>
+                </div>
+                <div class="logout-form">
+                    <div class="auth-user hidden" id="authUser"></div>
+                    <button id="logoutBtn" class="hidden" type="button">Выйти</button>
+                </div>
+                <small id="authError" class="auth-error hidden"></small>
+                <small class="auth-hint">Тестовые пользователи: "simpleuser" и "adminuser". Пароль: changeme.</small>
+            </div>
+        </div>
+        <div class="message-form">
+            <label>
+                <input type="text" id="msgInput" placeholder="Ваше сообщение">
+            </label>
+            <button id="sendBtn">Отправить</button>
+        </div>
+        <div class="list-wrapper">
+            <div class="list-wrapper-title">
+                <h2>Сообщения:</h2>
+            </div>
+            <ul id="list"></ul>
+        </div>
+    </div>
+    <div class="footer">
+        <div class="footer-container">
+            <a href="https://myheat.net" class="logo">
+                <img src="./assets/img/white_logo.svg" alt="">
+            </a>
+            <div class="text">
+                <p>Тестовое задание кандидата на позицию <a href="https://kazan.hh.ru/vacancy/132617593">Full-stack developer</a></p>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="./index.js"></script>
+</body>
+</html>
