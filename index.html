@@ -2,6 +2,7 @@
 <html>
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Лента сообщений</title>
     <link rel="stylesheet" href="./index.css">
 </head>
@@ -45,11 +46,38 @@
             </label>
             <button id="sendBtn">Отправить</button>
         </div>
+        <div id="messageNotice" class="message-notice hidden"></div>
         <div class="list-wrapper">
             <div class="list-wrapper-title">
                 <h2>Сообщения:</h2>
+                <span id="listSummary" class="list-summary">0 сообщений</span>
             </div>
+            <div class="list-tools" id="listTools">
+                <label class="admin-only hidden" id="statusFilterWrap">
+                    <span>Статус</span>
+                    <select id="statusFilter">
+                        <option value="all">Все</option>
+                        <option value="pending">Ожидают</option>
+                        <option value="approved">Одобрены</option>
+                        <option value="rejected">Отклонены</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Сортировка</span>
+                    <select id="sortSelect">
+                        <option value="created_desc">Сначала новые</option>
+                        <option value="text_asc">Текст А-Я</option>
+                        <option value="text_desc">Текст Я-А</option>
+                    </select>
+                </label>
+            </div>
+            <div id="emptyState" class="empty-state hidden">Сообщений нет</div>
             <ul id="list"></ul>
+            <div class="pagination" id="pagination">
+                <button id="prevPageBtn" type="button">Назад</button>
+                <span id="pageInfo">Страница 1 из 1</span>
+                <button id="nextPageBtn" type="button">Вперед</button>
+            </div>
         </div>
     </div>
     <div class="footer">

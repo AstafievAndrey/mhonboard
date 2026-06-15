@@ -17,7 +17,7 @@ try {
     $pdo = new PDO("mysql:host=$host;dbname=$db;charset=utf8", $user, $pass);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-    // быстрые "миграции" - дя облегченного запуска
+    // быстрые "миграции" для облегченного запуска
     $pdo->exec("CREATE TABLE IF NOT EXISTS users (
         id INT AUTO_INCREMENT PRIMARY KEY,
         username VARCHAR(100) NOT NULL UNIQUE,
@@ -54,17 +54,57 @@ try {
 
     if ($method === 'GET' && $action === 'list') {
         $isAdmin = isset($_SESSION['user']) && ($_SESSION['user']['role'] ?? '') === 'admin';
+        $allowedStatuses = ['pending', 'approved', 'rejected'];
+        $status = $_GET['status'] ?? 'all';
+        $sort = $_GET['sort'] ?? 'created_desc';
+        $pageSize = 10;
+        $page = max(1, (int)($_GET['page'] ?? 1));
 
-        if ($isAdmin) {
-            $stmt = $pdo->query("SELECT m.*, u.username AS created_by_username FROM messages m LEFT JOIN users u ON u.id = m.created_by ORDER BY m.created_at DESC");
-        } else {
-            $stmt = $pdo->prepare("SELECT m.*, u.username AS created_by_username FROM messages m LEFT JOIN users u ON u.id = m.created_by WHERE m.status = ? ORDER BY m.created_at DESC");
-            $stmt->execute(['approved']);
+        $where = [];
+        $params = [];
+
+        if (!$isAdmin) {
+            $where[] = "m.status = ?";
+            $params[] = 'approved';
+        } else if ($status !== 'all' && in_array($status, $allowedStatuses, true)) {
+            $where[] = "m.status = ?";
+            $params[] = $status;
         }
 
-        echo json_encode($stmt->fetchAll(PDO::FETCH_ASSOC));
+        $whereSql = $where ? " WHERE " . implode(" AND ", $where) : "";
+        if ($sort === 'text_asc') {
+            $orderSql = "m.text ASC, m.created_at DESC";
+        } else if ($sort === 'text_desc') {
+            $orderSql = "m.text DESC, m.created_at DESC";
+        } else {
+            $orderSql = "m.created_at DESC";
+        }
+
+        $countStmt = $pdo->prepare("SELECT COUNT(*) FROM messages m" . $whereSql);
+        $countStmt->execute($params);
+        $total = (int)$countStmt->fetchColumn();
+        $totalPages = max(1, (int)ceil($total / $pageSize));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $pageSize;
+
+        $stmt = $pdo->prepare(
+            "SELECT m.*, u.username AS created_by_username
+             FROM messages m
+             LEFT JOIN users u ON u.id = m.created_by"
+            . $whereSql .
+            " ORDER BY " . $orderSql . " LIMIT " . $pageSize . " OFFSET " . $offset
+        );
+        $stmt->execute($params);
+
+        echo json_encode([
+            'items' => $stmt->fetchAll(PDO::FETCH_ASSOC),
+            'page' => $page,
+            'pageSize' => $pageSize,
+            'total' => $total,
+            'totalPages' => $totalPages,
+        ]);
     } else if ($method === 'POST' && $action === 'login') {
-        $input = json_decode(file_get_contents('php://input'), true);
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
         $username = trim($input['username'] ?? '');
         $password = $input['password'] ?? '';
 
@@ -108,21 +148,21 @@ try {
         session_destroy();
         echo json_encode(['status' => 'ok']);
     } else if ($method === 'POST' && $action === 'add') {
-        $input = json_decode(file_get_contents('php://input'), true);
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
         if (!isset($_SESSION['user'])) {
             http_response_code(401);
             echo json_encode(['error' => 'Не авторизован']);
-        } else if (!empty($input['text'])) {
+        } else if (trim($input['text'] ?? '') !== '') {
             $createdBy = (int)$_SESSION['user']['id'];
             $stmt = $pdo->prepare("INSERT INTO messages (text, created_by) VALUES (?, ?)");
-            $stmt->execute([$input['text'], $createdBy]);
+            $stmt->execute([trim($input['text']), $createdBy]);
             echo json_encode(['status' => 'ok', 'id' => $pdo->lastInsertId()]);
         } else {
             http_response_code(400);
             echo json_encode(['error' => 'Текст обязателен']);
         }
     } else if ($method === 'POST' && $action === 'set_status') {
-        $input = json_decode(file_get_contents('php://input'), true);
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
         $isAdmin = isset($_SESSION['user']) && ($_SESSION['user']['role'] ?? '') === 'admin';
         $messageId = isset($input['id']) ? (int)$input['id'] : 0;
         $status = trim($input['status'] ?? '');
@@ -141,6 +181,28 @@ try {
             $existsStmt->execute([$messageId]);
 
             if (!$existsStmt->fetch(PDO::FETCH_ASSOC)) {
+                http_response_code(404);
+                echo json_encode(['error' => 'Такого сообщения нет']);
+            } else {
+                echo json_encode(['status' => 'ok']);
+            }
+        }
+    } else if ($method === 'POST' && $action === 'delete') {
+        $input = json_decode(file_get_contents('php://input'), true) ?: [];
+        $isAdmin = isset($_SESSION['user']) && ($_SESSION['user']['role'] ?? '') === 'admin';
+        $messageId = isset($input['id']) ? (int)$input['id'] : 0;
+
+        if (!$isAdmin) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Нет доступа']);
+        } else if ($messageId <= 0) {
+            http_response_code(400);
+            echo json_encode(['error' => 'Неверный ресурс']);
+        } else {
+            $stmt = $pdo->prepare("DELETE FROM messages WHERE id = ?");
+            $stmt->execute([$messageId]);
+
+            if ($stmt->rowCount() === 0) {
                 http_response_code(404);
                 echo json_encode(['error' => 'Такого сообщения нет']);
             } else {
